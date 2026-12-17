@@ -1,0 +1,25 @@
+#!/bin/sh
+# Internet-reachability status LEDs for TP-Link Deco M9Plus v2.
+#   green:power -> internet reachable
+#   blue:boot   -> no internet
+# red:fault is left for critical/boot errors (failsafe/upgrade states).
+
+LED_GREEN="green:power"
+LED_BLUE="blue:boot"
+TARGET="1.1.1.1"
+INTERVAL=5
+
+set_led() {
+	echo "$2" > "/sys/class/leds/$1/brightness" 2>/dev/null
+}
+
+while :; do
+	if ping -c 1 -W 2 "$TARGET" > /dev/null 2>&1; then
+		set_led "$LED_GREEN" 1
+		set_led "$LED_BLUE" 0
+	else
+		set_led "$LED_GREEN" 0
+		set_led "$LED_BLUE" 1
+	fi
+	sleep "$INTERVAL"
+done

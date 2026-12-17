@@ -1,0 +1,15 @@
+#!/bin/sh /etc/rc.common
+# Internet-status LEDs (green=internet, blue=no internet) for
+# TP-Link Deco M9Plus v2. Red stays reserved for critical/boot errors.
+
+START=99
+USE_PROCD=1
+
+start_service() {
+	[ "$(board_name)" = "tplink,deco-m9plus-v2" ] || return 0
+
+	procd_open_instance
+	procd_set_param command /bin/sh /usr/sbin/internet-leds
+	procd_set_param respawn
+	procd_close_instance
+}
