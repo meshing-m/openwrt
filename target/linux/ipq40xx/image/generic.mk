@@ -1283,7 +1283,7 @@ define Device/tplink_deco-m9plus-v2
 	KERNEL_IN_UBI := 1
 	IMAGES := factory.ubi sysupgrade.bin
 	IMAGE/factory.ubi := append-ubi | check-size
-	IMAGE/sysupgrade.bin := append-ubi | check-size | append-metadata
+	IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
 endef
 TARGET_DEVICES += tplink_deco-m9plus-v2
 
