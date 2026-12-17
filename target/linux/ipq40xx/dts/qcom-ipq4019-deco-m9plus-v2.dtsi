@@ -228,10 +228,13 @@
 			};
 			partition@6300000 { //11
 				label = "factory_data";
+				compatible = "nvmem-cells";
+				#address-cells = <1>;
+				#size-cells = <1>;
 				reg = <0x06300000 0x00900000>;
 				read-only;
 				macaddr_config_0: macaddr@0 {
-					reg = <0x004c5830 0x6>;
+					reg = <0x00184830 0x6>;
 				};
 			};
 			partition@6c00000 { //12
@@ -289,6 +292,8 @@
 };
 &gmac {
 	status = "okay";
+	nvmem-cell-names = "mac-address";
+	nvmem-cells = <&macaddr_config_0>;
 };
 &switch {
 	status = "okay";
