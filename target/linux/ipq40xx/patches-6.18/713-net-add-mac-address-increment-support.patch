@@ -1,0 +1,113 @@
+From 7a3f2c1d9e8b4a5f6c7d8e9f0a1b2c3d4e5f6071 Mon Sep 17 00:00:00 2001
+From: Meshing <mpcbabel@gmail.com>
+Date: Wed, 17 Dec 2026 16:20:00 -0800
+Subject: [PATCH] net: add mac-address-increment support to MAC helpers
+
+Several device trees (e.g. TP-Link Deco M9 Plus v2) use the
+"mac-address-increment" property to derive per-interface MAC addresses
+from a single base MAC stored in an nvmem cell: the address read from
+the cell is incremented by the property value for each interface.
+
+However, none of the MAC address helpers honor the property.
+of_get_mac_address() - used by the DSA core for user ports and by
+drivers such as ipqess via of_get_ethdev_address() - and
+device_get_mac_address() - used by ath10k - simply return the base
+address, so every interface ends up with the same MAC.
+
+Apply the increment after a successful nvmem read in both helpers. The
+increment is only applied to addresses obtained via nvmem, not to
+addresses taken from the "mac-address"/"local-mac-address" properties:
+of_get_mac_address() writes the resolved address back to the device
+node as a "mac-address" property, and applying the increment again on
+a subsequent lookup would compound it.
+
+Signed-off-by: Meshing <mpcbabel@gmail.com>
+---
+--- a/net/core/of_net.c
++++ b/net/core/of_net.c
+@@ -118,6 +118,26 @@
+ 	return -ENOMEM;
+ }
+ 
++static void of_mac_address_increment(struct device_node *np, u8 *addr)
++{
++	u32 increment;
++	u64 mac = 0;
++	int i;
++
++	if (of_property_read_u32(np, "mac-address-increment", &increment))
++		return;
++
++	for (i = 0; i < ETH_ALEN; i++)
++		mac = (mac << 8) | addr[i];
++
++	mac += increment;
++
++	for (i = ETH_ALEN - 1; i >= 0; i--) {
++		addr[i] = mac & 0xff;
++		mac >>= 8;
++	}
++}
++
+ /**
+  * of_get_mac_address()
+  * @np:		Caller's Device Node
+@@ -167,6 +187,8 @@
+ 	if (ret)
+ 		return ret;
+ 
++	of_mac_address_increment(np, addr);
++
+ found:
+ 	ret = of_add_mac_address(np, addr);
+ 	return ret;
+--- a/net/ethernet/eth.c
++++ b/net/ethernet/eth.c
+@@ -609,6 +609,27 @@
+ }
+ EXPORT_SYMBOL(fwnode_get_mac_address);
+ 
++static void device_mac_address_increment(struct device *dev, char *addr)
++{
++	u32 increment;
++	u64 mac = 0;
++	int i;
++
++	if (fwnode_property_read_u32(dev_fwnode(dev), "mac-address-increment",
++				     &increment))
++		return;
++
++	for (i = 0; i < ETH_ALEN; i++)
++		mac = (mac << 8) | ((u8 *)addr)[i];
++
++	mac += increment;
++
++	for (i = ETH_ALEN - 1; i >= 0; i--) {
++		((u8 *)addr)[i] = mac & 0xff;
++		mac >>= 8;
++	}
++}
++
+ /**
+  * device_get_mac_address - Get the MAC for a given device
+  * @dev:	Pointer to the device
+@@ -616,10 +637,18 @@
+  */
+ int device_get_mac_address(struct device *dev, char *addr)
+ {
++	int ret;
++
+ 	if (!fwnode_get_mac_address(dev_fwnode(dev), addr))
+ 		return 0;
+ 
+-	return nvmem_get_mac_address(dev, addr);
++	ret = nvmem_get_mac_address(dev, addr);
++	if (ret)
++		return ret;
++
++	device_mac_address_increment(dev, addr);
++
++	return 0;
+ }
+ EXPORT_SYMBOL(device_get_mac_address);
+ 
