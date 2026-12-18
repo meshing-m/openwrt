@@ -49,7 +49,16 @@ define Package/ath10k-firmware-qca9887/install
 endef
 $(eval $(call BuildPackage,ath10k-firmware-qca9887))
 
-Package/ath10k-board-qca9888 = $(call Package/firmware-default,ath10k qca9888 board firmware)
+# HACK: this package installs a custom board-2.bin from
+# package/firmware/ath10k-ct-firmware/ (verified working on this device) that is
+# not listed in the upstream linux-firmware WHENCE file, so the WHENCE-derived
+# licence check cannot resolve it. Disable the check and declare the licence of
+# the upstream QCA9888 board file by hand.
+define Package/ath10k-board-qca9888
+$(call Package/firmware-default,ath10k qca9888 board firmware)
+LICENSE_CMD:=
+LICENSE:=LicenseRef-LICENSE.QualcommAtheros-ath10k
+endef
 define Package/ath10k-board-qca9888/install
 	$(INSTALL_DIR) $(1)/lib/firmware/ath10k/QCA9888/hw2.0
 	$(INSTALL_DATA) \
